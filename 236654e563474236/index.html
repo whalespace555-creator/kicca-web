@@ -123,7 +123,7 @@ details>summary{cursor:pointer}.only{display:none}@media print{@page{size:A4 lan
 <div id="toast" role="status" hidden></div><dialog id="busy" role="status" tabindex="-1"><i></i><b></b><span class="mute"></span></dialog>
 <script>
 /* ตั้งค่าเมื่อวางบน GitHub Pages (เปิดจาก LINE) เท่านั้น — เปิดผ่าน Apps Script ไม่ต้องแก้ */
-const CONFIG = {"API_URL":"https://script.google.com/macros/s/AKfycbxBI7WPcy62M5UV53RC1pY9uq8mMm4p91Q7Lql5Luo5-ikeGvJ2DhlDMIfgeOM3djW6/exec","LIFF_ID":""};
+const CONFIG = {"API_URL":"https://script.google.com/macros/s/AKfycbxBI7WPcy62M5UV53RC1pY9uq8mMm4p91Q7Lql5Luo5-ikeGvJ2DhlDMIfgeOM3djW6/exec","LIFF_ID":"2013497848-7s1Yr21W"};
 </script>
 <script>
 {
@@ -191,8 +191,8 @@ async function call(action, q = {}, quiet) {
     else r = await (await fetch(CONFIG.API_URL, { method: 'POST', body: JSON.stringify(req), headers: { 'Content-Type': 'text/plain;charset=utf-8' } })).json();
     if (r.ms && (action === 'load' || r.data)) took = [r.ms, Date.now() - t0];
     if (r.code === 'AUTH' && SOLO && formW && !q.again) { const o = await call('openForm', { w: formW }, 1); if (o?.token) { token = o.token; doing.delete(action); return await call(action, { ...q, again: 1 }, quiet); } }
-    if (r.code === 'AUTH' && SOLO) { SOLO = null; soloMsg('ลิงก์นี้หมดอายุแล้ว', 'กลับไปที่แชต LINE แล้วกดเมนูอีกครั้ง จะได้ฟอร์มใหม่'); throw new Error(r.error); }
-    if (r.code === 'AUTH') { save(''); D = null; await boot(); throw new Error(r.error); }
+    if (r.code === 'AUTH' && SOLO && !idToken) { SOLO = null; soloMsg('ลิงก์นี้หมดอายุแล้ว', 'กลับไปที่แชต LINE แล้วกดเมนูอีกครั้ง จะได้ฟอร์มใหม่'); throw new Error(r.error); }
+    if (r.code === 'AUTH') { save(''); D = null; SOLO = null; await boot(); throw new Error(r.error); }
     if (!r.ok) throw new Error(r.error);
     if (action === 'load' && (mid || wrote !== w0)) return r;      // โหลดค้างจากก่อนบันทึก อย่าทับข้อมูลใหม่
     if (SOLO && r.next && action !== 'formCheck' && action !== 'openForm') await formSent(r.next, r);
@@ -221,15 +221,31 @@ async function boot() {
   want = { view: qs.get('view'), id: qs.get('id'), q: Object.fromEntries(qs) }; linkW = qs.get('w') || '';
   if (CONFIG.LIFF_ID && !idToken) try {
     await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
-    await liff.init({ liffId: CONFIG.LIFF_ID });
+    await liff.init({ liffId: CONFIG.LIFF_ID.split('/')[0] });          // LINE กลาง: LIFF-ID/รหัสหน้าของวัด
     if (!liff.isLoggedIn() && liff.isInClient()) return liff.login();
     idToken = liff.isLoggedIn() ? liff.getIDToken() || '' : '';
   } catch { idToken = ''; }
   if (want.view === 'form' && !CONFIG.LIFF_ID) return openForm(want.q);
-  if (token) { const t = token; token = t; const r = await quietLoad(); if (r && (!linkW || linkW.split('~')[0] === D.me.id)) return land(); D = null; save(''); }
-  if (idToken) { const r = await call('loginLine', { idToken }, 1); if (r?.token) { save(r.token); return land(); } }
+  if (idToken) {                                                     // รู้ตัวตนจาก LINE แล้ว ไม่ใช้การเข้าระบบเดิมที่จำไว้ ซึ่งอาจเป็นของคนก่อน
+    token = ''; let x = 0; try { x = liff.getDecodedIDToken().exp * 1000; } catch { }
+    const r = x && x < Date.now() + 30000 ? { badToken: true } : await call('loginLine', { idToken }, 1);
+    if (!r) return soloMsg('เชื่อมต่อไม่ได้', 'กรุณาตรวจอินเทอร์เน็ต แล้วเปิดจากแชต LINE อีกครั้ง');
+    save(r.token || ''); if (r.token) { again(0); return land(); }
+    D = null; if (r.badToken && again(1)) return;
+  }
+  if (token) { const r = await quietLoad(); if (r && (!linkW || linkW.split('~')[0] === D.me.id)) return land(); D = null; save(''); }
   const i = await call('init', { w: linkW }, 1);
   if (i) login(i);
+}
+/** ตัวตนจาก LINE มีอายุ 1 ชั่วโมง หมดแล้วเปิดหน้าเดิมใหม่ผ่าน LINE เพื่อรับใหม่ ทำครั้งเดียว กันวนซ้ำ */
+function again(on) {
+  try {
+    if (!on) { sessionStorage.removeItem('kicca_again'); return false; }
+    if (!liff.isInClient() || sessionStorage.getItem('kicca_again')) return false;
+    sessionStorage.setItem('kicca_again', '1'); liff.logout();
+    const q = new URLSearchParams(Object.entries(want.q).filter(([k]) => !/^(liff\.|code$|state$|w$)/.test(k))).toString();
+    location.replace('https://liff.line.me/' + CONFIG.LIFF_ID + (q ? '?' + q : '')); return true;
+  } catch { return false; }
 }
 /** เปิดหน้าตามปุ่มที่กดใน LINE */
 function land() {
