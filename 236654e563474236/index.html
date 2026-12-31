@@ -77,10 +77,10 @@ body.wide{padding-bottom:0}body.wide .bar{padding-block:8px}body.wide main{paddi
 /* มาตรฐานเดียวทุกหน้า: แถวขยายตามความสูงหน้าต่าง (31 ถึง 46px) ห้ามหน้าใดตั้งระยะของเมนูเอง */
 .sidec{align-self:stretch;border-right:1px solid var(--line);background:var(--panel)}
 .side{position:sticky;top:0;height:calc(100dvh - var(--hd,67px));overflow-y:auto;box-sizing:border-box;padding:4px 12px;display:flex;flex-direction:column}
-.side h2{flex:0 0 auto;font:600 14px/20px "Noto Sans Thai Looped",Tahoma,sans-serif;color:light-dark(#553a0e,#f0e2bd);background:light-dark(#e6d9b8,#4a3a17);border-radius:7px;padding:1px 12px 0;margin:clamp(2px,calc((100dvh - 580px)/24),10px) 0 2px}.side h2:first-child{margin-top:2px}
-.side button{flex:1 1 28px;min-height:28px;max-height:46px;display:flex;align-items:center;gap:12px;width:100%;padding:0 12px;border-radius:10px;text-align:left;font-weight:500;line-height:1.4;white-space:nowrap}
+.side h2{flex:0 0 auto;font:600 14px/20px "Noto Sans Thai Looped",Tahoma,sans-serif;color:light-dark(#553a0e,#f0e2bd);background:light-dark(#e6d9b8,#4a3a17);border-radius:7px;padding:0 12px 2px;margin:clamp(3px,calc((100dvh - 560px)/14),16px) 0 clamp(2px,calc((100dvh - 560px)/40),5px)}.side h2:first-child{margin-top:2px}
+.side button{flex:1 1 27px;min-height:27px;max-height:44px;display:flex;align-items:center;gap:12px;width:100%;padding:0 12px;border-radius:10px;text-align:left;font-size:15.5px;font-weight:500;line-height:1.4;white-space:nowrap}
 .side button:hover{background:light-dark(#ece3cf,#3a2e17)}.side [aria-current]{background:var(--robe2);color:#fff;font-weight:700}.side [aria-current]:hover{background:var(--robe2)}
-.side svg,.mi svg{width:23px;height:23px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.side svg{width:20px;height:20px}.mi svg{width:23px;height:23px}.side svg,.mi svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .side i{margin-left:auto;background:#c2410c;color:#fff;font:700 13px/22px sans-serif;min-width:22px;border-radius:11px;text-align:center;padding:0 5px;box-sizing:border-box}
 .side .sep{flex:0 0 auto;border-top:1px solid var(--line);margin:4px 0}
 .mi{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:12px 4px;min-height:58px;border-bottom:1px solid var(--line)}.mi span{flex:1}.mi b{display:block}.mi i{background:#c2410c;color:#fff;font:700 13px/22px sans-serif;min-width:22px;border-radius:11px;text-align:center}
@@ -390,7 +390,7 @@ const wide = matchMedia('(min-width:768px)'); wide.onchange = () => D && draw();
 function groups() {
   const b = boss();
   return [
-    ['งานประจำวัน', [['today', 'วันนี้'], ['cal', 'ปฏิทิน'], b && ['approve', 'รออนุมัติ', '', todo()], ['report', 'ถ่ายภาพรายงาน'], ['issue', 'แจ้งปัญหา', 'ของชำรุด เหตุผิดปกติ เรื่องที่แจ้งไว้', b ? D.lateIssues : 0]]],
+    ['งานประจำวัน', [['today', 'วันนี้'], ['cal', 'ปฏิทิน'], b && ['approve', 'รออนุมัติ', '', todo()], ['report', 'ถ่ายภาพรายงาน'], ['issue', 'แจ้งเหตุ', 'ของชำรุด เหตุผิดปกติ เรื่องที่แจ้งไว้', b ? D.lateIssues : 0]]],
     [D.cars && !admin() ? 'เงิน ของ และรถ' : 'เงินและของ', [D.me.money.ask && ['money', 'เบิกเงินซื้อของ', 'ขอเบิก อนุมัติ จ่ายเงิน ใบเสร็จ', moneyTodo()], D.store && ['store', D.store.own ? 'ยืม-คืนเครื่องมือ' : 'ยืม-คืนของวัด', 'โต๊ะ เก้าอี้ เต็นท์', D.store.can ? storeTodo() : 0], D.cars && !admin() && ['cars', 'รถวัดและน้ำมัน', 'เติมน้ำมัน เลขไมล์ เช็กระยะ']]],
     ['ติดตามและรายงาน', [(b || D.me.book) && ['board', 'กระดานงาน', 'งานทั้งหมดแยกตามสถานะ'], D.projects && ['plans', 'งานใหญ่/โครงการ', 'กฐิน ผ้าป่า งานประจำปี'], repTabs().length && ['rep', 'รายงาน', repTabs().filter(t => t[0] !== 'all').map(t => t[1]).join(' ')], ['archive', b ? 'คลังภาพ' : 'ภาพที่ส่งแล้ว', 'ค้นภาพตามวันและงาน'], D.me.clock && ['mytime', 'เวลาทำงานและการลา', 'ดูเวลาของฉัน แจ้งลา']]],
     ['ผู้ดูแลระบบ', [admin() && ['set', 'ตั้งค่า', 'ทะเบียน รถวัด วันพระ LINE']]]
@@ -659,7 +659,7 @@ function issueEdit(j) {
 function vIssue() {
   if (!R?.issue) newReport({ issue: true, place: '' });
   const tags = D.me.tags.filter(t => t.effect === 'issue'), t = tagOf(), mine = D.issues.filter(x => x.mine || x.joined), other = D.issues.filter(x => !x.mine && !x.joined);
-  return `<section><h2 class="head">แจ้งปัญหา</h2><h3 style="margin:0 0 8px">1. เรื่องอะไร</h3><div class="chips">${tags.map(x => `<button class="chip ${x.urgent ? 'r' : ''}" data-a="tag" data-t="${esc(x.t)}" aria-pressed="${R.tag === x.t}">${KIND(x)[0]}<br><span style="font-size:14px;font-weight:400">${KIND(x)[1]}</span></button>`).join('')}</div>
+  return `<section><h2 class="head">แจ้งเหตุ</h2><h3 style="margin:0 0 8px">1. เรื่องอะไร</h3><div class="chips">${tags.map(x => `<button class="chip ${x.urgent ? 'r' : ''}" data-a="tag" data-t="${esc(x.t)}" aria-pressed="${R.tag === x.t}">${KIND(x)[0]}<br><span style="font-size:14px;font-weight:400">${KIND(x)[1]}</span></button>`).join('')}</div>
   <h3 style="margin:20px 0 8px">2. ถ่ายภาพ</h3><div class="row fill"><label class="btn go">ถ่ายภาพ<input id="cam" type="file" accept="image/*" capture="environment" class="vh"></label><label class="btn">เลือกจากเครื่อง<input id="gal" type="file" accept="image/*" multiple class="vh"></label></div>
   ${R.photos.length ? `<div class="photos big">${R.photos.map((p, i) => `<div class="shot"><button data-a="zoomshot" data-i="${i}" aria-label="ขยายภาพ" style="width:100%;height:100%"><img alt="ภาพที่ ${i + 1}" id="shot${i}" src="${p.out || p.src}"></button><button class="x" data-a="delshot" data-i="${i}" aria-label="ลบภาพ">×</button></div>`).join('')}</div>` : ''}
   <div style="height:20px"></div>${t?.car ? carR() : ''}${t ? kindR(t) : ''}<div class="f"><span>ที่ไหน (แตะเลือก)</span><div class="picks">${D.picks.place.map(x => pkBtn(`data-a="rpk" data-k="place" data-v="${esc(plain(x) || x)}"`, R.place === (plain(x) || x), ...face(x))).join('')}</div></div>
@@ -720,7 +720,7 @@ async function timeForm() {
 }
 async function issueForm() {
   const r = await call('adminSettings'); if (!r) return; const s = r.settings, y = v => v === 'TRUE', has = (k, x) => s[k].split(',').includes(x);
-  dlg('การแจ้งปัญหา', `<p>พระ-เณรและเจ้าหน้าที่ทุกคนแจ้งได้ ญาติโยมแจ้งผ่านแอปไม่ได้ ผู้ปิดเรื่องเลือกที่หน้า กำหนดสิทธิ์การใช้งาน</p><h3 style="margin:18px 0 6px">ของชำรุด</h3>${S('if', 'ใครรับไปซ่อม', [...r.fixRoles.map(x => [x, x]), ['', 'ไม่มีช่าง พระเลขาฯ จัดคนเอง']], s.FIX_ROLE)}${C('ia', 'ต้องอนุมัติก่อนซ่อม', y(s.FIX_APPROVE))}
+  dlg('การแจ้งเหตุ', `<p>พระ-เณรและเจ้าหน้าที่ทุกคนแจ้งได้ ญาติโยมแจ้งผ่านแอปไม่ได้ ผู้ปิดเรื่องเลือกที่หน้า กำหนดสิทธิ์การใช้งาน</p><h3 style="margin:18px 0 6px">ของชำรุด</h3>${S('if', 'ใครรับไปซ่อม', [...r.fixRoles.map(x => [x, x]), ['', 'ไม่มีช่าง พระเลขาฯ จัดคนเอง']], s.FIX_ROLE)}${C('ia', 'ต้องอนุมัติก่อนซ่อม', y(s.FIX_APPROVE))}
   <h3 style="margin:18px 0 2px">เหตุผิดปกติ แจ้งใครเพิ่ม</h3><p class="mute">พระเลขาฯ ธุรการ ได้รับเสมอ ส่วนเจ้าอาวาส รองเจ้าอาวาส และผู้ช่วยเจ้าอาวาส เลือกที่ กำหนดสิทธิ์การใช้งาน > แจ้งผู้บริหารวัด</p><div class="two">${r.fixRoles.map((x, i) => C('il' + i, x, has('ALERT_ROLES', x))).join('')}</div>
   <h3 style="margin:18px 0 2px">การติดตาม</h3>${C('ir', 'เรื่องจบแล้ว ส่ง LINE บอกคนแจ้ง 1 ข้อความ', y(s.ISSUE_REPLY))}<p class="mute">ไม่มีผู้รับกี่วันจึงเตือน ตั้งที่ เวลาแจ้งเตือนและสรุป</p>`, '<button class="btn go wide" id="isv">บันทึก</button>');
   $('#isv').onclick = async () => { const l = (p, a) => a.filter((x, i) => K(p + i)).join(','), b = i => K(i) ? 'TRUE' : 'FALSE'; if (await call('saveSettings', { settings: { FIX_ROLE: V('if'), FIX_APPROVE: b('ia'), ALERT_ROLES: l('il', r.fixRoles), ISSUE_REPLY: b('ir') } })) { shut(); toast('บันทึกแล้ว'); draw(); } };
@@ -795,7 +795,7 @@ function setGroups() {
     ['ปฏิทินและงานประจำ', [['tplp', 'ตั้งค่างานประจำวัน', 'งานประจำวันของแม่บ้าน รปภ.', 'plans'], ['followp', 'เวลาแจ้งเตือนและสรุป', 'สรุปเช้า เย็น รายสัปดาห์ คิวพรุ่งนี้ และการเตือนคนที่ยังไม่ส่งงาน', 'approve'], ['events', 'ปฏิทินงานของวัด', 'ทอดกฐิน ทอดผ้าป่า วันที่พระไม่รับกิจนิมนต์', 'cal'], ['daysp', 'วันพระและวันสำคัญ', 'แสดงบนปฏิทินและใช้ตั้งงานประจำวันพระ', 'cal']]],
     ['LINE', [['quotap', 'ปริมาณการใช้ข้อความ LINE', 'ยอดเดือนนี้เทียบโควตา และการลดเหลือเรื่องด่วน', 'phone'], ['menup', 'เมนูใน LINE', 'ดูตัวอย่างและติดตั้ง Rich Menu', 'more']]]
   ], [
-    ['รถและการแจ้งงาน', [['cars', 'รถวัดและน้ำมัน', 'เพิ่มรถ เลขไมล์ เช็กระยะ การเติมน้ำมัน', 'cars', w ? `เตือน ${w}` : `${(D.cars?.list || []).filter(c => c.active).length} คัน`], ['readp', 'อ่านตัวเลขจากภาพน้ำมัน', 'มิเตอร์หัวจ่าย ใบเสร็จ เลขไมล์', 'report', D.canRead ? 'เปิดอยู่' : 'ยังไม่เปิด'], ['issuep', 'การแจ้งปัญหา', 'ใครรับซ่อม แจ้งใครเพิ่ม ตอบกลับคนแจ้ง', 'issue']]],
+    ['รถและการแจ้งงาน', [['cars', 'รถวัดและน้ำมัน', 'เพิ่มรถ เลขไมล์ เช็กระยะ การเติมน้ำมัน', 'cars', w ? `เตือน ${w}` : `${(D.cars?.list || []).filter(c => c.active).length} คัน`], ['readp', 'อ่านตัวเลขจากภาพน้ำมัน', 'มิเตอร์หัวจ่าย ใบเสร็จ เลขไมล์', 'report', D.canRead ? 'เปิดอยู่' : 'ยังไม่เปิด'], ['issuep', 'การแจ้งเหตุ', 'ใครรับซ่อม แจ้งใครเพิ่ม ตอบกลับคนแจ้ง', 'issue']]],
     ['ระบบและข้อมูล', [['setp', 'ตั้งค่าระบบ', 'ชื่อวัด เวลางาน ญาติโยมเช็กวันว่าง และการเชื่อมต่อ LINE', 'set'], ['pickp', 'ปุ่มเลือกแทนการพิมพ์', 'จุดในวัด ของชำรุด เหตุด่วน ของที่ซื้อบ่อย', 'tap'], ['backupp', 'สำรองข้อมูล', 'สำรองทุกคืนลง Google Drive และส่งอีเมลทุกสัปดาห์', 'store'], ['deleted', 'รายการที่ลบ', 'ดูและกู้คืนทุกอย่างที่ลบไป', 'archive']]]
   ]];
 }
@@ -1446,7 +1446,7 @@ async function drawMenu(m) {
     }
     const S = wide ? 290 : 220, top = wide ? y + (h - S) / 2 : y + (h - 430) / 2;
     g.save(); g.translate(wide ? x + 190 : x + (w - S) / 2, top); g.scale(S / 24, S / 24); g.strokeStyle = hot ? fg : GOLD; g.lineWidth = wide ? 1.35 : 1.25; g.lineCap = g.lineJoin = 'round'; g.stroke(new Path2D(MI[ic])); g.restore();
-    g.fillStyle = fg; g.textAlign = wide ? 'left' : 'center'; if (wide) { fit(t, 860, 180, 600); g.fillText(t, x + 550, y + h / 2 + 62); } else { const f = fit(t, w - 72, 132, 600), i = t.indexOf('/'); if (f < 110 && i > 0) { const a = t.slice(0, i), b = t.slice(i + 1), z = Math.min(fit(a, w - 72, 132, 600), fit(b, w - 72, 132, 600)); g.font = `600 ${z}px ${body}`; g.fillText(a, x + w / 2, top + S + 128); g.fillText(b, x + w / 2, top + S + 128 + z * 1.2); } else g.fillText(t, x + w / 2, top + S + 175); }     // ชื่อยาวที่มี / แยกสองบรรทัด ตัวหนังสือจึงใหญ่เท่าปุ่มอื่น
+    g.fillStyle = fg; g.textAlign = wide ? 'left' : 'center'; if (wide) { fit(t, 860, 180, 600); g.fillText(t, x + 550, y + h / 2 + 62); } else { const f = fit(t, w - 72, 132, 600), i = t.indexOf('/'); if (f < 110 && i > 0) { const a = t.slice(0, i + 1), b = t.slice(i + 1), z = Math.min(fit(a, w - 72, 132, 600), fit(b, w - 72, 132, 600)); g.font = `600 ${z}px ${body}`; g.fillText(a, x + w / 2, top + S + 128); g.fillText(b, x + w / 2, top + S + 128 + z * 1.2); } else g.fillText(t, x + w / 2, top + S + 175); }     // ชื่อยาวที่มี / แยกสองบรรทัด ตัวหนังสือจึงใหญ่เท่าปุ่มอื่น
   }
   return c;
 }
