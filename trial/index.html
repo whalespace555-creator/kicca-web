@@ -209,7 +209,7 @@ const byTime = (a, b) => (a.event_date + a.start_time).localeCompare(b.event_dat
 
 // ───── ติดต่อเซิร์ฟเวอร์ ─────
 // แสดงทับทุกอย่างรวมทั้งฟอร์มที่เปิดอยู่ และกดอะไรไม่ได้จนกว่าจะเสร็จ
-const LOADS = ['load', 'refresh', 'archive', 'hours', 'summary', 'dayList', 'jobOld', 'jobLogs', 'routineDay', 'moneyPhoto', 'voicePlay', 'loanPhoto', 'adminSettings', 'menuSpec', 'quota', 'rules', 'selfRules', 'removed', 'backups', 'cleanList', 'init', 'login', 'loginLine', 'openForm', 'formCheck'], doing = new Set(); let slow, dlgOp = '', took = null;
+const LOADS = ['load', 'refresh', 'archive', 'hours', 'summary', 'dayList', 'jobOld', 'jobLogs', 'routineDay', 'moneyPhoto', 'voicePlay', 'loanPhoto', 'adminSettings', 'menuSpec', 'quota', 'rules', 'selfRules', 'removed', 'backups', 'cleanList', 'oldNow', 'oldBack', 'init', 'login', 'loginLine', 'openForm', 'formCheck'], doing = new Set(); let slow, dlgOp = '', took = null;
 function busyOn(action) {
   const b = $('#busy'); b.querySelector('b').textContent = LOADS.includes(action) ? 'กำลังโหลด…' : action === 'readFuel' ? 'กำลังอ่านตัวเลข…' : 'กำลังบันทึก…'; b.querySelector('span').textContent = LOADS.includes(action) ? '' : 'กรุณารอสักครู่ ไม่ต้องกดซ้ำ';
   if (!b.open) b.showModal(); clearTimeout(slow); slow = setTimeout(() => { b.querySelector('span').textContent = 'ยังทำงานอยู่ อินเทอร์เน็ตหรือ Google อาจช้า กรุณาอย่าปิดหน้านี้'; }, 8000);
@@ -220,6 +220,27 @@ async function rpc(req) {
   if (window.google?.script?.run) return await new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no).api(req));
   return await (await fetch(CONFIG.API_URL, { method: 'POST', body: JSON.stringify(req), headers: { 'Content-Type': 'text/plain;charset=utf-8' } })).json();
 }
+/*DELTA ส่งกลับเฉพาะส่วนที่เปลี่ยน คู่กับ packFor_ ใน Data.gs*/
+function h53(s) { const mul = Math.imul; let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = mul(a ^ c, 2654435761); b = mul(b ^ c, 1597334677); } a = mul(a ^ a >>> 16, 2246822507) ^ mul(b ^ b >>> 13, 3266489909); b = mul(b ^ b >>> 16, 2246822507) ^ mul(a ^ a >>> 13, 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36).padStart(11, '0'); }
+const FP = 5, isRows = v => Array.isArray(v) && v.length > 0 && v.every(x => x && typeof x === 'object' && !Array.isArray(x));
+/** ลายนิ้วมือของข้อมูลที่มีอยู่ตอนนี้ */
+const haveOf = d => { const o = {}; for (const k in d) if (d[k] !== undefined) o[k] = isRows(d[k]) ? 'L' + d[k].map(x => h53(JSON.stringify(x)).slice(-FP)).join('') : h53(JSON.stringify(d[k])); return o; };
+/** ประกอบชุดเต็มจากของเดิมกับส่วนที่เปลี่ยน  ไม่ตรงกับเซิร์ฟเวอร์ได้ null */
+function merge(base, x) {
+  const d = { ...base }, p = JSON.parse(x.p); x.gone.forEach(k => delete d[k]);
+  for (const k in p) d[k] = p[k] && p[k].$ ? p[k].$.flatMap(s => Array.isArray(s) ? base[k].slice(s[0], s[1] + 1) : [s]) : p[k];
+  return h53(Object.keys(d).filter(k => d[k] !== undefined).map(k => k + h53(JSON.stringify(d[k]))).sort().join('|')) === x.sum ? d : null;
+}
+/*END*/
+let slimOff = 0;
+/** เรียกเซิร์ฟเวอร์พร้อมบอกว่ามีข้อมูลอะไรแล้ว  ได้ชุดเต็มใน r.data เสมอ */
+async function rpcD(req) {
+  const base = D; if (!base || SOLO || slimOff) return await rpc(req);
+  const r = await rpc({ ...req, have: haveOf(base) }); if (!r.delta) return r;
+  try { r.data = merge(base, r.delta); } catch { r.data = null; }
+  if (!r.data) { slimOff = 1; const f = await rpc({ action: 'load', token }); if (f.ok) r.data = f.data; }
+  return r;
+}
 /** หน้าเว็บขึ้นเอง: ทุก 2 นาทีถามแค่ว่ามีอะไรเปลี่ยนไหม เปลี่ยนแล้วจึงดึงข้อมูล  ไม่ทำตอนกำลังพิมพ์ เปิดหน้าต่างค้าง หรือไม่ได้ดูหน้านี้ */
 let beat = 0, off = ''; const NAVONLY = ['report', 'issue', 'archive', 'rep'];
 const hands = () => !D || SOLO || view === 'wall' || document.hidden || doing.size || document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
@@ -228,7 +249,7 @@ async function pulse() {
   if (beat || off === token || hands()) return; beat = 1; const tk = token, w0 = wrote, was = waits();
   try {
     const p = await rpc({ action: 'pulse', token }); if (p.code === 'AUTH') off = tk; if (!p.ok || p.stamp === D?.stamp || hands()) return;
-    const r = await rpc({ action: 'load', token, auto: 1 }); if (!r.ok || !r.data || token !== tk || wrote !== w0 || hands()) return;
+    const r = await rpcD({ action: 'load', token, auto: 1 }); if (!r.ok || !r.data || token !== tk || wrote !== w0 || hands()) return;
     D = r.data; loadedAt = Date.now(); const n = [...waits()].filter(x => !was.has(x)).length;
     if (NAVONLY.includes(view)) { const s = $('.sidec'); if (s) s.outerHTML = sideNav(); }
     else { const y = scrollY, m = $$('main details').map(x => x.open), k = $$('main *').map((x, i) => x.scrollLeft || x.scrollTop ? [i, x.scrollLeft, x.scrollTop] : 0).filter(Boolean); draw(); const d = $$('main details'), e = $$('main *'); if (d.length === m.length) d.forEach((x, i) => { x.open = m[i]; }); k.forEach(([i, a, b]) => { if (e[i]) { e[i].scrollLeft = a; e[i].scrollTop = b; } }); scrollTo(0, y); }
@@ -243,7 +264,7 @@ async function call(action, q = {}, quiet) {
   if (!quiet) { doing.add(action); busyOn(action); }
   try {
     let r;
-    r = await rpc(req);
+    r = await (LOADS.includes(action) && action !== 'load' && action !== 'refresh' ? rpc : rpcD)(req);
     if (r.ms && (action === 'load' || r.data)) took = [r.ms, Date.now() - t0];
     if (r.code === 'AUTH' && SOLO && formW && !q.again) { const o = await call('openForm', { w: formW }, 1); if (o?.token) { token = o.token; doing.delete(action); return await call(action, { ...q, again: 1 }, quiet); } }
     if (r.code === 'AUTH' && SOLO && !idToken) { SOLO = null; soloMsg('ลิงก์นี้หมดอายุแล้ว', 'กลับไปที่แชต LINE แล้วกดเมนูอีกครั้ง จะได้ฟอร์มใหม่'); throw new Error(r.error); }
@@ -739,6 +760,23 @@ async function quotaForm() {
   <p class="mute"><b>เรื่องด่วนที่ยังส่ง:</b> เหตุผิดปกติ งานของวันนี้และพรุ่งนี้ การเปลี่ยนหรือยกเลิกงาน และคิวพรุ่งนี้ถึงผู้ที่ยังไม่ตอบ<br><b>เรื่องที่งดส่ง:</b> งานล่วงหน้า ของชำรุด ภาพรอตรวจ เบิกเงิน ใบลา ยืม-คืน และสรุปรายสัปดาห์ ทุกเรื่องยังเปิดดูในเมนู LINE ได้ และพระเลขาฯ ได้ยอดรออนุมัติรวมคืนละ 1 ข้อความ</p>`, '<button class="btn go wide" id="qsv">บันทึก</button>');
   $('#qsv').onclick = async () => { if (await call('saveSettings', { settings: { QUOTA_SAVE: V('qm'), QUOTA_WARN: V('qw'), QUOTA_OWN: V('qo') } })) { shut(); toast('บันทึกแล้ว'); draw(); } };
 }
+/** แยกข้อมูลเก่า: สถานะ รายการไฟล์ และนำกลับ */
+const oldBox = o => !o ? '' : `<h3 style="margin:24px 0 4px">แยกข้อมูลเก่า ทุก 6 เดือน</h3><div class="row"><span style="flex:1" class="mute">${o.err ? 'ครั้งล่าสุดไม่สำเร็จ ข้อมูลเดิมยังอยู่ครบ' : !o.on ? 'ปิดอยู่' : o.due ? 'พร้อมแยก ' + esc(o.due.name) : o.next ? 'ครั้งต่อไป ' + dOf(o.next.at) : 'เปิดอยู่'}</span><button class="btn" id="oldsee">ดูและตั้งค่า</button></div>`;
+async function oldForm(b) {
+  b = b?.old ? b : await call('backups'); if (!b?.old) return; const o = b.old;
+  dlg('แยกข้อมูลเก่า ทุก 6 เดือน', `${o.err ? `<p class="call r" style="margin:0 0 14px;font-weight:500"><span>ครั้งล่าสุดไม่สำเร็จ: ${esc(o.err)}<br>ข้อมูลเดิมยังอยู่ครบ ระบบจะลองใหม่คืนนี้</span></p>` : ''}
+  <p>ย้ายภาพและงานประจำที่จบแล้ว ไปเก็บอีกไฟล์ใน Google Drive ของวัด ระบบจะเร็วเท่าเดิมเมื่อใช้ไปหลายปี</p>
+  <ul style="padding-left:22px;margin:8px 0 14px"><li>ชีตหลักเหลือ 6 ถึง 12 เดือนล่าสุด</li><li>รายงานและคลังภาพยังดูย้อนหลังได้</li><li>งานที่ยังไม่จบไม่ถูกย้าย การเงินและยืม-คืนอยู่ที่เดิม</li></ul>
+  <label class="chk"><input type="checkbox" id="oldon" ${o.on ? 'checked' : ''}><span>ให้ระบบแยกเองตอนตี 3 หลังสำรองข้อมูล</span></label>
+  ${o.due ? `<div class="row" style="margin-top:14px"><span style="flex:1">พร้อมแยก <b>${esc(o.due.name)}</b><br><span class="mute">${num(o.due.n)} รายการ</span></span><button class="btn go" id="oldgo">แยกเดี๋ยวนี้</button></div>` : o.next ? `<p style="margin-top:14px">${o.on ? 'ครั้งต่อไป' : 'แยกได้ตั้งแต่'} <b>${dOf(o.next.at)}</b> จะย้ายข้อมูล ${esc(o.next.name)}</p>` : ''}
+  ${o.list.length ? `<h3 style="margin:18px 0 2px">แยกไว้แล้ว</h3>${o.list.map(x => `<div class="row" style="border-bottom:1px solid var(--line)"><span style="flex:1"><a class="link" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a><br><span class="mute">${num(x.n)} รายการ${x.at ? ' · แยกเมื่อ ' + when(x.at) : ' · ยังย้ายไม่ครบ จะทำต่อคืนนี้'}</span></span><button class="btn" data-a="oldback" data-id="${esc(x.id)}" data-n="${esc(x.name)}">นำกลับ</button></div>`).join('')}` : ''}`);
+  $('#oldon').onchange = async e => { const on = e.target.checked; if (await call('saveBackup', { old: on })) { toast(on ? 'เปิดการแยกข้อมูลเก่าแล้ว' : 'ปิดการแยกข้อมูลเก่าแล้ว'); oldForm(); } else e.target.checked = !on; };
+  if ($('#oldgo')) $('#oldgo').onclick = async e => { e.target.disabled = true; const r = await call('oldNow'); if (r) { toast('แยกข้อมูลเก่าเรียบร้อย'); arch = null; oldForm(r); } else e.target.disabled = false; };
+}
+function oldBack(d) {
+  dlg('นำข้อมูลเก่ากลับ', `<p>นำ <b>${esc(d.n)}</b> กลับเข้าชีตหลัก และปิดการแยกอัตโนมัติ</p><p class="mute">ไฟล์เก็บยังอยู่ใน Drive ระบบอาจช้าลงเมื่อข้อมูลในชีตหลักมากขึ้น</p>`, '<button class="btn" id="obno">ไม่นำกลับ</button><button class="btn go" id="obok">นำกลับ</button>');
+  $('#obno').onclick = () => oldForm(); $('#obok').onclick = async e => { e.target.disabled = true; const r = await call('oldBack', { id: d.id }); if (r) { toast('นำกลับเรียบร้อย'); arch = null; oldForm(r); } else e.target.disabled = false; };
+}
 async function backupForm(b) {
   b = b || await call('backups'); if (!b) return; const bad = t => `<p class="call r" style="margin:0 0 14px;font-weight:500"><span>${t}</span></p>`;
   dlg('สำรองข้อมูล', `${b.err ? bad('ครั้งล่าสุดไม่สำเร็จ: ' + esc(b.err)) : b.late ? bad('งานอัตโนมัติอาจยังไม่ได้เปิด เปิดชีต kicca กดเมนู kicca แล้วเลือก 2. เปิดงานอัตโนมัติ') : ''}
@@ -746,9 +784,10 @@ async function backupForm(b) {
   <div class="row"><button class="btn" id="bknow">สำรองเดี๋ยวนี้</button>${b.url ? `<a class="link" href="${esc(b.url)}" target="_blank" rel="noopener">เปิดแฟ้มใน Drive</a>` : ''}</div>
   <h3 style="margin:24px 0 8px">ส่งไฟล์ Excel เข้าอีเมลที่สอง ทุก 7 วัน</h3>${b.mailErr ? bad('ส่งอีเมลไม่สำเร็จ: ' + esc(b.mailErr)) : ''}${F('bkm', 'อีเมลที่สอง (เว้นว่าง = ไม่ส่ง)', b.mail, 'type="email" maxlength="120" autocomplete="off" placeholder="คนละบัญชีกับ Google ของวัด"')}
   <p class="mute">${b.mailAt ? `ส่งล่าสุด ${when(b.mailAt)}<br>` : ''}ผู้ถืออีเมลนี้เห็นชื่อ เบอร์โทร และข้อมูลการเงินของวัด ให้ใช้อีเมลของผู้ที่วัดไว้ใจ</p>${b.mail ? '<div class="row"><button class="btn" id="bkmail">ส่งให้เดี๋ยวนี้</button></div>' : ''}
-  <h3 style="margin:24px 0 8px">วิธีกู้คืน</h3><ol style="margin:0;padding-left:22px"><li>เจ้าของบัญชี Google ของวัด เปิดชีต kicca</li><li>กดเมนู kicca แล้วเลือก กู้ข้อมูลจากชุดสำรอง</li><li>ดูว่าต้องการชุดของวันไหน แล้วพิมพ์เลขข้อหน้าชุดนั้น เช่น 1</li><li>กด OK แล้วกด Yes เพื่อยืนยัน</li></ol><p class="mute" style="margin-top:8px">ถ้าลบผิดเพียงบางรายการ ใช้ ตั้งค่า &gt; รายการที่ลบ จะง่ายกว่า</p>`, '<button class="btn go wide" id="bksv">บันทึกอีเมล</button>');
+  ${oldBox(b.old)}<h3 style="margin:24px 0 8px">วิธีกู้คืน</h3><ol style="margin:0;padding-left:22px"><li>เจ้าของบัญชี Google ของวัด เปิดชีต kicca</li><li>กดเมนู kicca แล้วเลือก กู้ข้อมูลจากชุดสำรอง</li><li>ดูว่าต้องการชุดของวันไหน แล้วพิมพ์เลขข้อหน้าชุดนั้น เช่น 1</li><li>กด OK แล้วกด Yes เพื่อยืนยัน</li></ol><p class="mute" style="margin-top:8px">ถ้าลบผิดเพียงบางรายการ ใช้ ตั้งค่า &gt; รายการที่ลบ จะง่ายกว่า</p>`, '<button class="btn go wide" id="bksv">บันทึกอีเมล</button>');
   $('#bknow').onclick = async () => { const r = await call('backupNow'); if (r) { toast('สำรองเรียบร้อย'); if (D.backup) D.backup.late = 0; draw(); backupForm(r); } };
   if ($('#bkmail')) $('#bkmail').onclick = async () => { const r = await call('backupNow', { mail: true }); if (r) { toast('ส่งอีเมลแล้ว'); backupForm(r); } };
+  if ($('#oldsee')) $('#oldsee').onclick = () => oldForm(b);
   $('#bksv').onclick = async () => { if (await call('saveBackup', { mail: V('bkm') })) { toast(V('bkm') ? 'บันทึกแล้ว ส่งครั้งแรกคืนนี้' : 'บันทึกแล้ว ไม่ส่งอีเมล'); backupForm(); } };
 }
 /** ข้อความอัตโนมัติทุกแบบอยู่หน้านี้หน้าเดียว */
@@ -831,7 +870,7 @@ function vArchive() {
   return `<section><div class="head mh"><h2>คลังภาพจดหมายเหตุ</h2>${admin() ? '<button class="btn noprint" data-a="cleanp">ล้างภาพเก่า คืนพื้นที่</button>' : ''}</div><form id="af" class="noprint"><div class="chips per" role="group" aria-label="ช่วงเวลา">${[['ทั้งหมด', '', ''], ...presets()].map(([n, a, b]) => `<button type="button" class="chip" data-a="afset" data-f="${a}" data-e="${b}" aria-pressed="${!af.own && af.from === a && af.to === b}">${n}</button>`).join('')}<button type="button" class="chip" data-a="afown" aria-pressed="${af.own}">เลือกวันเอง</button></div>
   <div class="afg">${af.own ? `<label class="f"><span>ตั้งแต่วันที่</span><input type="date" id="af1" value="${af.from}"></label><label class="f"><span>ถึงวันที่</span><input type="date" id="af2" value="${af.to}"></label>` : ''}<label class="f"><span>ประเภท</span><select id="af3"><option value="">ทั้งหมด</option>${[...new Set(['กิจนิมนต์', 'งานประจำ', 'น้ำมัน', 'ลงเวลา', 'จดหมายเหตุ', ...Object.keys(TYPES), 'เตรียมงาน', 'ทั่วไป'])].map(t => `<option ${af.type === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${boss() ? `<label class="f"><span>ผู้ถ่าย</span><select id="af6"><option value="">ทุกคน</option>${D.people.map(p => `<option value="${esc(p.id)}" ${af.by === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}<label class="f afw"><span>ค้นหา</span><input id="af4" type="search" value="${esc(af.word)}" placeholder="เช่น แม่บ้าน ศาลา ธ.ค."></label><button class="btn go">ค้นหา</button></div>
   <label class="chk"><input type="checkbox" id="af5" ${af.publish ? 'checked' : ''}><span>เฉพาะภาพประชาสัมพันธ์</span></label></form></section>
-  <section>${!arch ? '<p class="mute">กำลังโหลดภาพ…</p>' : !arch.items.length ? '<p class="empty">ไม่พบภาพตามเงื่อนไขนี้</p>' : `<p class="mute">${arch.total} ภาพ${arch.total > arch.items.length ? ' แสดง ' + arch.items.length + ' ภาพล่าสุด' : ''}</p><div class="tiles" style="margin-top:10px">${arch.items.map(m => `<figure style="margin:0"><button class="shot" style="width:100%" data-a="zoom" data-u="${esc(img(m.url, 1600))}" aria-label="ขยายภาพ"><img loading="lazy" alt="${esc(m.title)}" src="${esc(img(m.url))}"></button><figcaption style="font-size:15px;line-height:1.45"><b>${esc(m.title)}</b><br><span class="mute">${esc(m.tag)} · ${when(m.at)}</span>${boss() ? `<label class="chk noprint" style="gap:8px;font-size:14px"><input type="checkbox" data-pub="${esc(m.log_id)}" ${m.publish ? 'checked' : ''}><span>ประชาสัมพันธ์</span></label>` : ''}${photoBtns([m])}</figcaption></figure>`).join('')}</div>${arch.total > arch.items.length ? `<button class="btn wide" style="margin-top:14px" data-a="archmore">ดูภาพเก่ากว่านี้ อีก ${arch.total - arch.items.length} ภาพ</button>` : ''}`}</section>`;
+  <section>${!arch ? '<p class="mute">กำลังโหลดภาพ…</p>' : !arch.items.length ? '<p class="empty">ไม่พบภาพตามเงื่อนไขนี้</p>' : `<p class="mute">${arch.total} ภาพ${arch.total > arch.items.length ? ' แสดง ' + arch.items.length + ' ภาพล่าสุด' : ''}</p><div class="tiles" style="margin-top:10px">${arch.items.map(m => `<figure style="margin:0"><button class="shot" style="width:100%" data-a="zoom" data-u="${esc(img(m.url, 1600))}" aria-label="ขยายภาพ"><img loading="lazy" alt="${esc(m.title)}" src="${esc(img(m.url))}"></button><figcaption style="font-size:15px;line-height:1.45"><b>${esc(m.title)}</b><br><span class="mute">${esc(m.tag)} · ${when(m.at)}</span>${boss() && !m.old ? `<label class="chk noprint" style="gap:8px;font-size:14px"><input type="checkbox" data-pub="${esc(m.log_id)}" ${m.publish ? 'checked' : ''}><span>ประชาสัมพันธ์</span></label>` : ''}${photoBtns([m])}</figcaption></figure>`).join('')}</div>${arch.total > arch.items.length ? `<button class="btn wide" style="margin-top:14px" data-a="archmore">ดูภาพเก่ากว่านี้ อีก ${arch.total - arch.items.length} ภาพ</button>` : ''}`}${arch?.older ? `<button class="btn wide noprint" style="margin-top:14px" data-a="archold">ค้นภาพก่อน ${dOf(arch.older)} ด้วย</button>` : ''}</section>`;
 }
 
 // ───── หน้าเมนู และตั้งค่า ─────
@@ -1581,7 +1620,8 @@ const act = {
   moneyv: d => moneyView(d.id), loanv: d => { const l = lnOf(d.id); if (l) dlg('รายการยืม', loanCard(l)); }, issuev: d => { const x = pastOf('issue', d.id); if (J(d.id)) jobView(d.id); else if (x) dlg('เรื่องที่ปิดแล้ว', issueCard(x)); }, moneyf: d => { mv = { tab: 'live', f: mv.f === d.s ? '' : d.s }; draw(); }, moneyt: d => { mv = { tab: d.t, f: '' }; draw(); },
   moneyhelp: () => dlg('ขั้นตอนการเบิกเงิน', '<p><b>ขอเงินไปซื้อ</b><br>ขอเบิก → อนุมัติ → ขอโอนเงิน → จ่ายเงิน → ส่งใบเสร็จ</p><p style="margin-top:14px"><b>ออกเงินไปก่อน</b><br>ขอเบิก → อนุมัติ → ส่งใบเสร็จ → รับเงินคืน</p>'),
   pastm: d => { const p = ps(d.k), x = new Date(Date.UTC(+p.m.slice(0, 4), +p.m.slice(5) - 1 + +d.n, 1)); p.m = x.toISOString().slice(0, 7); p.all = 0; pastTo(d.k); }, pastall: d => { ps(d.k).w = ''; pastTo(d.k); }, pmore: () => { const e = event.target.closest('.plist'), k = e.parentElement.id.slice(5); if (k && PS[k]) PS[k].all = 1; else mv.all = 1; e.classList.add('all'); fitList(); }, issuepast: () => { issOld = 1; draw(); },
-  archmore: async () => { const r = await call('archive', { ...af, skip: arch.items.length }); if (r) { arch.items.push(...r.items); draw(); } },
+  oldback: oldBack, archold: async (d, b) => { if (b) b.disabled = true; const r = await call('archive', { ...af, old: true }); if (r) { arch = r; arch.all = true; draw(); } else if (b) b.disabled = false; },
+  archmore: async () => { const r = await call('archive', { ...af, old: !!arch.all, skip: arch.items.length }); if (r) { arch.items.push(...r.items); draw(); } },
   reptab: d => { rp.tab = d.t; draw(); scrollTo(0, 0); if (d.t === 'mr' ? !mr.d : d.t === 'day' ? !dl : !rep) loadRep(); }, mstep: d => { mr = { m: mStep(mr.m, +d.n), d: null }; draw(); loadMonth(); }, mprint: () => print(), medit: monthEdit, mai: async (d, b) => { if (b) { b.disabled = true; b.textContent = 'กำลังวิเคราะห์…'; } if (await call('monthAi', { month: mr.m })) { toast('ได้บทวิเคราะห์แล้ว กรุณาอ่านตรวจก่อนพิมพ์'); loadMonth(); } else keep(); }, daymore: () => loadDays(true), afset: d => { af = { ...afNow(), own: false, from: d.f, to: d.e }; arch = null; draw(); loadArch(); }, afown: () => { af = { ...afNow(), own: true }; draw(); $('#af1').focus(); }, dqx: () => { dq = ''; loadDays(); }, jobold: d => jobOld(d.id), repown: () => { rp.own = true; draw(); $('#rf').focus(); }, repmore: d => { const p = repScreen(rp.tab)[d.c][d.i]; dlg(`${p.h} ${p.rows.length} รายการ`, p.rows.join('')); }, repset: d => { rp.own = false; rp.from = d.f; rp.to = d.e; rep = dl = null; draw(); loadRep(); }, repprint: async () => { if (rp.tab !== 'day' || await allDays()) print(); }, repcsv: async () => { if (rp.tab !== 'day' || await allDays()) repCsv(); }, cleanp: () => cleanForm(), ckeep: d => { const s = cl.skip; s.has(d.id) ? s.delete(d.id) : s.add(d.id); document.querySelector(`.cgrid [data-id="${CSS.escape(d.id)}"]`).setAttribute('aria-pressed', s.has(d.id)); cleanBtn(); }, cundo: cleanUndo, setp: setForm, rightsp: () => rightsForm(), readp: readForm, refresh, menup: menuView,
   tryswitch: () => { tryOk = true; act.logout({}, 1); },
   logout: async (d, keep) => { if (keep !== 1) tryOk = false; await call('logout'); save(''); D = null; idToken = ''; const i = await call('init', { w: linkW }); if (i) login(i); }
